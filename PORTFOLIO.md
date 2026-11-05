@@ -65,14 +65,23 @@ The single-page application is structured inside a centered blueprint page-wrapp
   - **Right**: Categorized skills lists (Frontend/Dev, Design/Creative, Systems/Core) using bullet indicators.
 
 ### 6. My Setup Section
-- Displays a grid layout of daily driver equipment and specifications using a 12-column grid layout:
-  - **Monitor Card (span 7)**: Shows specs for Acer 21.5" monitor (100Hz, 99% sRGB, 1ms).
-  - **Keyboard Card (span 5)**: Details the Aula F75 mechanical keyboard.
-  - **Tablet Card (span 4)**: Shows details for Motorola Pad 60 Neo 5G.
-  - **Phone Card (span 4)**: Displays specs of the Motorola G54 5G.
-  - **Mouse Card (span 4)**: Displays specs of the Logitech G102.
-  - **7Hz x Crinacle Zero:2 IEM Card (span 6)**: Details the tuned 7Hz Zero:2 earbuds with Audiocular C03 upgrade cable.
-  - **GK Kunten IEM Card (span 6)**: Details the 10mm dynamic driver GK Kunten audio gear.
+- Displays a thoughtfully organized hardware bento grid categorized into 3 semantic tiers across 12 desktop columns:
+  - **Row 1 — The Desk Workstation (12 cols)**:
+    - **Monitor Card (span 5)**: Acer 21.5" monitor (100Hz, 99% sRGB, 1ms).
+    - **Keyboard Card (span 4)**: Aula F75 75% gasket-mounted mechanical keyboard.
+    - **Mouse Card (span 3)**: Logitech G102 Lightsync RGB mouse.
+  - **Row 2 — Mobile Devices (12 cols)**:
+    - **Phone Card (span 6)**: realme P4x (Primary driver with active pulsing status dot, big ahh battery).
+    - **Tablet Card (span 6)**: Motorola Pad 60 Neo 5G (Media & notes).
+  - **Row 3 — Audio Arsenal (12 cols)**:
+    - **realme T500 Pro TWS Card (span 4)**: 50dB ANC, 12.4mm dynamic driver, 56h battery life.
+    - **7Hz x Crinacle Zero:2 IEM Card (span 4)**: Audiocular C03 upgrade cable, tuned by Crinacle.
+    - **GK Kunten IEM Card (span 4)**: 10mm Super-linear driver, V-shaped tuning.
+- **Mobile & Phone Optimization**:
+  - Employs a dynamic 2-column bento grid (`repeat(2, 1fr)`) instead of an endless 1-column stack.
+  - Hero devices (`Monitor` and `Primary Phone`) span the full 2 columns.
+  - Peripherals and accessories sit side-by-side as natural pairs (Keyboard + Mouse, Tablet + TWS, IEM 1 + IEM 2).
+  - Primary driver card highlights with an ambient emerald glow and live pulsing active dot.
 - Adheres to the digital grid style with custom SVG illustrations, standard border radii, and accent colors.
 
 ### 7. GitHub Contribution Graph

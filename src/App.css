@@ -1953,6 +1953,18 @@ picture {
 .setup-card.span-6 { grid-column: span 6; }
 .setup-card.span-5 { grid-column: span 5; }
 .setup-card.span-4 { grid-column: span 4; }
+.setup-card.span-3 { grid-column: span 3; }
+
+/* Dedicated Primary Phone Highlight */
+.setup-card.card-phone {
+  background: linear-gradient(145deg, var(--card-bg), rgba(16, 185, 129, 0.03));
+  border-color: rgba(16, 185, 129, 0.22);
+}
+
+.setup-card.card-phone:hover {
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 0 12px 36px rgba(16, 185, 129, 0.09), 0 4px 12px rgba(8, 6, 13, 0.03);
+}
 
 .setup-card-header {
   display: flex;
@@ -1976,6 +1988,10 @@ picture {
 .setup-card:hover .setup-icon-wrapper {
   color: var(--accent);
   transform: scale(1.1) rotate(5deg);
+}
+
+.setup-card.card-phone:hover .setup-icon-wrapper {
+  color: #10b981;
 }
 
 .setup-svg {
@@ -2014,6 +2030,30 @@ picture {
   color: var(--text-muted);
 }
 
+.spec-tag.spec-primary {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(16, 185, 129, 0.25);
+  color: #10b981;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.spec-primary-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+  animation: pulse-dot 2s infinite ease-in-out;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
 /* Responsive Rules for Setup Section */
 @media (max-width: 900px) {
   .setup-grid {
@@ -2022,22 +2062,17 @@ picture {
   }
   .setup-card {
     grid-column: span 1 !important;
-    min-height: 125px !important;
-    padding: 16px !important;
+    min-height: 135px !important;
+    padding: 16px 14px !important;
     border-radius: 20px !important;
     min-width: 0;
     box-sizing: border-box;
-    overflow: hidden;
   }
-  /* Monitor and IEMs span 2 columns on mobile/tablet */
+  /* Hero cards on tablet & phone: Monitor and Primary Phone span full 2 columns */
   .setup-card.card-monitor,
-  .setup-card.card-iem-1,
-  .setup-card.card-iem-2 {
+  .setup-card.card-phone {
     grid-column: span 2 !important;
-  }
-  .setup-card.card-iem-1,
-  .setup-card.card-iem-2 {
-    min-height: 100px !important;
+    min-height: 125px !important;
   }
   .setup-card-body {
     margin-top: 14px !important;
@@ -2047,11 +2082,16 @@ picture {
   }
   .setup-item-title {
     font-size: 14px !important;
+    font-weight: 600 !important;
     word-break: break-word;
   }
+  .setup-card.card-monitor .setup-item-title,
+  .setup-card.card-phone .setup-item-title {
+    font-size: 16px !important;
+  }
   .setup-svg {
-    width: 20px !important;
-    height: 20px !important;
+    width: 22px !important;
+    height: 22px !important;
   }
   .setup-specs {
     gap: 6px !important;
@@ -2066,19 +2106,42 @@ picture {
   }
 }
 
-@media (max-width: 520px) {
+/* Compact Phone screens (e.g. <= 480px) */
+@media (max-width: 480px) {
   .setup-grid {
-    grid-template-columns: 1fr !important;
-    gap: 12px !important;
+    gap: 10px !important;
   }
   .setup-card {
-    grid-column: span 1 !important;
-    min-height: auto !important;
-    padding: 18px 16px !important;
+    padding: 14px 12px !important;
+    border-radius: 18px !important;
+    min-height: 125px !important;
   }
-  .setup-card.card-monitor,
-  .setup-card.card-iem-1,
-  .setup-card.card-iem-2 {
+  .setup-tag {
+    font-size: 9px !important;
+  }
+  .setup-item-title {
+    font-size: 13px !important;
+  }
+  .setup-card.card-monitor .setup-item-title,
+  .setup-card.card-phone .setup-item-title {
+    font-size: 15px !important;
+  }
+  .setup-svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .spec-tag {
+    font-size: 9.5px !important;
+    padding: 2.5px 6px !important;
+  }
+}
+
+/* Micro-screens fallback (e.g. <= 340px) */
+@media (max-width: 340px) {
+  .setup-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .setup-card {
     grid-column: span 1 !important;
   }
 }
