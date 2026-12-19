@@ -1,7 +1,7 @@
 export const LISTENBRAINZ_USER = 'notayan'
 const userPath = `user/${encodeURIComponent(LISTENBRAINZ_USER)}`
 export const LISTENBRAINZ_PROFILE_URL = `https://listenbrainz.org/${userPath}/`
-export const LASTFM_PROFILE_URL = `https://www.last.fm/user/${encodeURIComponent(import.meta.env.VITE_LASTFM_USER || 'Not_ayan')}`
+export const LASTFM_PROFILE_URL = 'https://www.last.fm/user/Not_ayan'
 
 interface Listen {
   track_metadata: {
