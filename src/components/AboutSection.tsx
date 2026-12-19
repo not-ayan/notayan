@@ -1,3 +1,6 @@
+import { getAyanAge } from '../age';
+import { MusicProfileLinks } from './MusicProfileLinks';
+
 interface AboutSectionProps {
   musicTrack: {
     title: string;
@@ -29,7 +32,7 @@ export function AboutSection({ musicTrack, musicError, FALLBACK_MUSIC_TRACK }: A
         <div className="grid-box box-1 reveal-on-scroll reveal-left delay-2">
           <h4 className="box-title">I am from Assam, India</h4>
           <p className="box-subtitle">
-            <span className="cursive-text">&</span> i am a <span className="cursive-text">23 y.o</span>
+            <span className="bio-accent">&amp;</span> I am <span className="bio-accent">{getAyanAge()} y.o</span>
           </p>
           <div className="badge-row">
             <span className="badge">student</span>
@@ -124,19 +127,16 @@ export function AboutSection({ musicTrack, musicError, FALLBACK_MUSIC_TRACK }: A
           </div>
         </div>
 
-        {/* Box 5: Last.fm listening activity */}
+        {/* Box 5: Listening activity */}
         <div className="grid-box box-5 reveal-on-scroll reveal-right delay-3">
-          <div className="music-content">
-            <div className="music-text-top">
-              <p className="music-label">
-                {musicError ? 'last played' : musicTrack.isNowPlaying ? 'now playing' : 'last played'}
-              </p>
-              <h4 className="music-title">{musicTrack.title}</h4>
-              <p className="music-artist">{musicTrack.artist}</p>
-            </div>
-            <a href={musicTrack.url} target="_blank" rel="noopener noreferrer" className="music-link">lastfm ↗</a>
+          <div className="music-text-top">
+            <p className="music-label">
+              {musicError ? 'last played' : musicTrack.isNowPlaying ? 'now playing' : 'last played'}
+            </p>
+            <h4 className="music-title">{musicTrack.title}</h4>
+            <p className="music-artist">{musicTrack.artist}</p>
           </div>
-          <div className="vinyl-container">
+          <div className="vinyl-container" data-playing={!musicError && musicTrack.isNowPlaying}>
             <img
               src={musicTrack.imageUrl}
               alt={`${musicTrack.title} cover`}
@@ -147,6 +147,7 @@ export function AboutSection({ musicTrack, musicError, FALLBACK_MUSIC_TRACK }: A
             />
             <div className="vinyl-gloss"></div>
           </div>
+          <MusicProfileLinks />
         </div>
       </div>
     </section>

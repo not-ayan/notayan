@@ -41,7 +41,7 @@ export function Hero({ showContent }: HeroProps) {
         <div className="hero-text-container">
           <h1 className="hero-main-title">I am Ayan</h1>
           <p className="hero-description">
-            want sites that sell? i can help you with that
+            I design and build websites and work on Android.
           </p>
         </div>
 

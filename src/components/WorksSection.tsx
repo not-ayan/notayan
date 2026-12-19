@@ -386,10 +386,9 @@ export function WorksSection() {
 
       <div className="design-redirect-banner reveal-on-scroll delay-1">
         <div className="design-redirect-info">
-          <span className="design-redirect-tag">// CREATIVE WORK</span>
-          <h3 className="design-redirect-title">Looking for my design & photography?</h3>
+          <h3 className="design-redirect-title">Design &amp; photography</h3>
           <p className="design-redirect-desc">
-            Explore a compiled gallery of typography poster experiments, vector branding, interactive user interface systems, and street photography.
+            Type posters, logos, interface designs, and street photos.
           </p>
         </div>
         <div className="design-redirect-actions">

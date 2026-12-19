@@ -8,6 +8,9 @@ import { useGitHubData } from './hooks/useGitHubData'
 import { AboutPage } from './components/AboutPage'
 import { ProjectsPage } from './components/ProjectsPage'
 import { BlogsPage } from './components/BlogsPage'
+import { getAyanAge } from './age'
+import { getLatestListen } from './listenBrainz'
+import { MusicProfileLinks } from './components/MusicProfileLinks'
 import './App.css'
 
 const WORDS = [
@@ -208,33 +211,14 @@ const DEFAULT_MOCKUPS: Record<string, { logo: string; mockups: any }> = {
   }
 }
 
-const LASTFM_API_KEY = import.meta.env.VITE_LASTFM_API_KEY || ''
-const LASTFM_USER = import.meta.env.VITE_LASTFM_USER || ''
-const LASTFM_PROFILE_URL = LASTFM_USER ? `https://www.last.fm/user/${LASTFM_USER}` : ''
-
 type MusicTrack = {
   title: string
   artist: string
-  url: string
   imageUrl: string
   isNowPlaying: boolean
 }
 
-const FALLBACK_MUSIC_TRACK: MusicTrack = {
-  title: 'babydoll',
-  artist: 'boywithuke',
-  url: LASTFM_PROFILE_URL,
-  imageUrl: '/gradient.png',
-  isNowPlaying: false
-}
-
-function getBestLastFmImage(images?: Array<{ '#text': string; size: string }>) {
-  const image = [...(images ?? [])]
-    .reverse()
-    .find((item) => item['#text'] && !item['#text'].includes('2a96cbd8b46e442fc41c2b86b821562f'))
-
-  return image?.['#text'] ?? ''
-}
+const FALLBACK_MUSIC_ARTWORK = '/gradient.png'
 
 async function getItunesArtwork(title: string, artist: string, signal: AbortSignal) {
   const params = new URLSearchParams({
@@ -244,7 +228,8 @@ async function getItunesArtwork(title: string, artist: string, signal: AbortSign
     limit: '1'
   })
 
-  const response = await fetch(`https://itunes.apple.com/search?${params.toString()}`, { signal })
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(5_000)])
+  const response = await fetch(`https://itunes.apple.com/search?${params.toString()}`, { signal: requestSignal })
   if (!response.ok) return ''
 
   const data = await response.json()
@@ -253,40 +238,16 @@ async function getItunesArtwork(title: string, artist: string, signal: AbortSign
   return typeof artworkUrl === 'string' ? artworkUrl.replace('100x100bb', '600x600bb') : ''
 }
 
-async function getLatestMusicTrack(signal: AbortSignal): Promise<MusicTrack> {
-  if (!LASTFM_USER || !LASTFM_API_KEY) {
-    return FALLBACK_MUSIC_TRACK
-  }
-  const params = new URLSearchParams({
-    method: 'user.getrecenttracks',
-    user: LASTFM_USER,
-    api_key: LASTFM_API_KEY,
-    format: 'json',
-    limit: '1'
-  })
+async function getLatestMusicTrack(signal: AbortSignal): Promise<MusicTrack | null> {
+  const track = await getLatestListen(signal)
+  if (!track) return null
 
-  const response = await fetch(`https://ws.audioscrobbler.com/2.0/?${params.toString()}`, { signal })
-  if (!response.ok) throw new Error('Could not load Last.fm recent tracks')
-
-  const data = await response.json()
-  const recentTrack = data?.recenttracks?.track
-  const track = Array.isArray(recentTrack) ? recentTrack[0] : recentTrack
-
-  if (!track?.name) {
-    return FALLBACK_MUSIC_TRACK
-  }
-
-  const artist = track.artist?.['#text'] || track.artist?.name || 'unknown artist'
-  const title = track.name
-  const lastFmImage = getBestLastFmImage(track.image)
-  const itunesImage = lastFmImage ? '' : await getItunesArtwork(title, artist, signal)
-
+  const artwork = track.artwork || await getItunesArtwork(track.title, track.artist, signal).catch(() => '')
   return {
-    title,
-    artist,
-    url: track.url || LASTFM_PROFILE_URL,
-    imageUrl: lastFmImage || itunesImage || FALLBACK_MUSIC_TRACK.imageUrl,
-    isNowPlaying: track['@attr']?.nowplaying === 'true'
+    title: track.title,
+    artist: track.artist,
+    imageUrl: artwork || FALLBACK_MUSIC_ARTWORK,
+    isNowPlaying: track.isNowPlaying,
   }
 }
 
@@ -338,8 +299,8 @@ function App() {
   const [showContent, setShowContent] = useState(false)
   const [activeProjectIndex, setActiveProjectIndex] = useState(0)
   const [localTime, setLocalTime] = useState('')
-  const [musicTrack, setMusicTrack] = useState<MusicTrack>(FALLBACK_MUSIC_TRACK)
-  const [musicError, setMusicError] = useState(false)
+  const [musicTrack, setMusicTrack] = useState<MusicTrack | null>(null)
+  const [musicStatus, setMusicStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light')
   const gh = useGitHubData()
   const getPageFromHash = (rawHash: string): 'home' | 'about' | 'projects' | 'blogs' => {
@@ -450,31 +411,29 @@ function App() {
   }, [])
 
   useEffect(() => {
+    if (currentPage !== 'home') return
     const controller = new AbortController()
-    let isMounted = true
+    let timer: ReturnType<typeof setTimeout>
 
-    const updateMusicTrack = async () => {
+    async function updateMusicTrack() {
       try {
         const track = await getLatestMusicTrack(controller.signal)
-        if (!isMounted) return
-
+        if (controller.signal.aborted) return
         setMusicTrack(track)
-        setMusicError(false)
+        setMusicStatus('ready')
       } catch {
-        if (!isMounted || controller.signal.aborted) return
-        setMusicError(true)
+        if (controller.signal.aborted) return
+        setMusicStatus('unavailable')
       }
+      timer = setTimeout(updateMusicTrack, 60_000)
     }
 
     updateMusicTrack()
-    const interval = setInterval(updateMusicTrack, 60_000)
-
     return () => {
-      isMounted = false
       controller.abort()
-      clearInterval(interval)
+      clearTimeout(timer)
     }
-  }, [])
+  }, [currentPage])
 
   const handleNext = () => {
     setActiveProjectIndex((prev) => (prev + 1) % displayProjects.length)
@@ -623,8 +582,7 @@ function App() {
             {/* About Info Grid Section */}
             <section className="about-section" id="about">
               <div className="about-header reveal-on-scroll delay-1">
-                <h2 className="about-title-small">now you might wonder</h2>
-                <h3 className="about-title-large">who is this guy even...</h3>
+                <h2 className="about-title-large">A bit about me</h2>
               </div>
 
               <div className="info-grid">
@@ -632,7 +590,7 @@ function App() {
                 <div className="grid-box box-1 reveal-on-scroll reveal-left delay-2">
                   <h4 className="box-title">I am from Assam, India</h4>
                   <p className="box-subtitle">
-                    <span className="cursive-text">&</span> i am a <span className="cursive-text">23 y.o</span>
+                    <span className="bio-accent">&amp;</span> I am <span className="bio-accent">{getAyanAge()} y.o</span>
                   </p>
                   <div className="badge-row">
                     <span className="badge">student</span>
@@ -727,36 +685,39 @@ function App() {
                   </div>
                 </div>
 
-                {/* Box 5: Last.fm listening activity */}
+                {/* Box 5: Listening activity */}
                 <div className="grid-box box-5 reveal-on-scroll reveal-right delay-3">
-                  <div className="music-content">
-                    <div className="music-text-top">
-                      <p className="music-label">
-                        {musicError ? 'last played' : musicTrack.isNowPlaying ? 'now playing' : 'last played'}
-                      </p>
-                      <h4 className="music-title">{musicTrack.title}</h4>
-                      <p className="music-artist">{musicTrack.artist}</p>
-                    </div>
-                    <a href={musicTrack.url} target="_blank" rel="noopener noreferrer" className="music-link">lastfm ↗</a>
+                  <div className="music-text-top">
+                    <p className="music-label">
+                      {musicTrack && musicStatus === 'ready' ? (musicTrack.isNowPlaying ? 'now playing' : 'last played') : 'ListenBrainz'}
+                    </p>
+                    <h4 className="music-title">
+                      {musicTrack?.title ?? (musicStatus === 'loading' ? 'Checking recent tracks…'
+                        : musicStatus === 'unavailable' ? 'Listening activity unavailable' : 'No recent tracks')}
+                    </h4>
+                    {musicTrack && <p className="music-artist">{musicTrack.artist}</p>}
                   </div>
-                  <div className="vinyl-container">
+                  <div className="vinyl-container" data-playing={musicStatus === 'ready' && musicTrack?.isNowPlaying}>
                     <img
-                      src={musicTrack.imageUrl}
-                      alt={`${musicTrack.title} cover`}
+                      src={musicTrack?.imageUrl ?? FALLBACK_MUSIC_ARTWORK}
+                      alt={musicTrack ? `${musicTrack.title} cover` : ''}
                       className="vinyl-disc-img"
                       onError={(event) => {
-                        event.currentTarget.src = FALLBACK_MUSIC_TRACK.imageUrl
+                        if (event.currentTarget.getAttribute('src') !== FALLBACK_MUSIC_ARTWORK) {
+                          event.currentTarget.src = FALLBACK_MUSIC_ARTWORK
+                        }
                       }}
                     />
                     <div className="vinyl-gloss"></div>
                   </div>
+                  <MusicProfileLinks />
                 </div>
               </div>
             </section>
 
             {/* Works/Projects Section */}
             <section className="works-section" id="projects">
-              <h2 className="works-section-title reveal-on-scroll reveal-left delay-1">stuff i have worked on</h2>
+              <h2 className="works-section-title reveal-on-scroll reveal-left delay-1">Selected projects</h2>
 
               <div className="works-container reveal-on-scroll delay-2">
                 {/* Left Panel: Project Info */}
@@ -859,18 +820,17 @@ function App() {
 
               <div className="design-redirect-banner reveal-on-scroll delay-1">
                 <div className="design-redirect-info">
-                  <span className="design-redirect-tag">// CREATIVE WORK</span>
-                  <h3 className="design-redirect-title">Looking for my design & photography?</h3>
+                  <h3 className="design-redirect-title">Design &amp; photography</h3>
                   <p className="design-redirect-desc">
-                    Explore a compiled gallery of typography poster experiments, vector branding, interactive user interface systems, and street photography.
+                    Type posters, logos, interface designs, and street photos.
                   </p>
                 </div>
                 <div className="design-redirect-actions">
                   <a href="#projects" onClick={(e) => { e.preventDefault(); handleViewProjectDetails('photography'); }} className="design-redirect-btn btn-photography">
-                    Photography <span className="arrow">↗</span>
+                    Photography <span aria-hidden="true">→</span>
                   </a>
                   <a href="#projects" onClick={(e) => { e.preventDefault(); handleViewProjectDetails('graphic-design'); }} className="design-redirect-btn btn-design">
-                    Graphic Design <span className="arrow">↗</span>
+                    Graphic design <span aria-hidden="true">→</span>
                   </a>
                 </div>
               </div>
@@ -879,97 +839,66 @@ function App() {
             {/* Skills Section */}
             <section className="skills-section" id="skills">
               <div className="skills-container">
-                {/* Left Column: Narrative & CTA */}
+                {/* Left Column: Skills overview */}
                 <div className="skills-left reveal-on-scroll reveal-left delay-1">
-                  <span className="skills-sub">my expertise</span>
-                  <h2 className="skills-main-title">
-                    crafting digital <span className="cursive-title-text">experiences</span> & solid code.
-                  </h2>
+                  <h2 className="skills-main-title">What I work with</h2>
                   <p className="skills-philosophy">
-                    Specializing in building premium frontends, optimizing user interfaces, and custom OS development. I focus on details that make software unforgettable.
+                    I build web and mobile interfaces, design graphics, and work on custom Android builds.
                   </p>
-                  <div className="skills-cta-box">
-                    <span className="cta-spark">✦</span>
-                    <p className="cta-text">Always open to learning new technologies and hacking on interesting projects.</p>
-                  </div>
                 </div>
 
                 {/* Right Column: Skills Categories */}
                 <div className="skills-right">
                   <div className="skills-category reveal-on-scroll delay-2">
-                    <h3 className="category-title">01 / Frontend & Dev</h3>
+                    <h3 className="category-title">Frontend development</h3>
                     <ul className="skills-list">
                       <li className="skill-item">
-                        <span className="skill-num">01</span>
                         <span className="skill-name">React & React Native</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">02</span>
                         <span className="skill-name">TypeScript / JavaScript</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">03</span>
                         <span className="skill-name">TailwindCSS & CSS Grid</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">04</span>
                         <span className="skill-name">HTML5 / Semantic Web</span>
-                        <span className="skill-dot"></span>
                       </li>
                     </ul>
                   </div>
 
                   <div className="skills-category reveal-on-scroll delay-3">
-                    <h3 className="category-title">02 / Design & Creative</h3>
+                    <h3 className="category-title">Design</h3>
                     <ul className="skills-list">
                       <li className="skill-item">
-                        <span className="skill-num">05</span>
                         <span className="skill-name">UI/UX Design Systems</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">06</span>
                         <span className="skill-name">Figma prototyping</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">07</span>
                         <span className="skill-name">Graphic Design & Vectors</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">08</span>
                         <span className="skill-name">Typography & Layouts</span>
-                        <span className="skill-dot"></span>
                       </li>
                     </ul>
                   </div>
 
                   <div className="skills-category reveal-on-scroll delay-4">
-                    <h3 className="category-title">03 / Systems & Core</h3>
+                    <h3 className="category-title">Systems</h3>
                     <ul className="skills-list">
                       <li className="skill-item">
-                        <span className="skill-num">09</span>
                         <span className="skill-name">Android ROMs & AOSP</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">10</span>
                         <span className="skill-name">C++ / Java development</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">11</span>
                         <span className="skill-name">Git & Command Line</span>
-                        <span className="skill-dot"></span>
                       </li>
                       <li className="skill-item">
-                        <span className="skill-num">12</span>
                         <span className="skill-name">Automation & Scripting</span>
-                        <span className="skill-dot"></span>
                       </li>
                     </ul>
                   </div>
@@ -981,9 +910,9 @@ function App() {
             <section className="setup-section" id="setup">
               <div className="setup-container">
                 <div className="setup-header reveal-on-scroll reveal-left delay-1">
-                  <h2 className="setup-main-title">my setup.</h2>
+                  <h2 className="setup-main-title">My setup</h2>
                   <p className="setup-philosophy">
-                    A carefully curated selection of gear and daily drivers that power my design and development workflows.
+                    The devices and gear I use for design and development.
                   </p>
                 </div>
 
@@ -1168,21 +1097,20 @@ function App() {
             {/* GitHub Contribution Graph Section */}
             <section className="github-section">
               <div className="github-container">
-                <h2 className="github-title reveal-on-scroll reveal-left delay-1">github activity.</h2>
+                <h2 className="github-title reveal-on-scroll reveal-left delay-1">GitHub activity</h2>
                 <div className={`github-graph-wrapper reveal-on-scroll reveal-scale delay-2${gh.loading ? ' github-loading' : ''}`}>
                   {/* DESKTOP LAYOUT */}
                   <div className="github-desktop-layout">
                     <div className="github-graph-header">
                       <div className="github-graph-header-left">
-                        <span className="github-graph-dot-indicator"></span>
-                        <span className="github-graph-user">github / not-ayan</span>
+                        <span className="github-graph-user">not-ayan</span>
                       </div>
                       <div className="github-graph-header-right">
                         {gh.loading
-                          ? <span className="github-graph-badge">loading…</span>
+                          ? <span className="github-graph-badge" role="status">Loading activity…</span>
                           : gh.error
-                            ? <span className="github-graph-badge">unavailable</span>
-                            : <span className="github-graph-badge">active contributions</span>
+                            ? <span className="github-graph-badge" role="status">Activity unavailable</span>
+                            : null
                         }
                       </div>
                     </div>
@@ -1342,15 +1270,15 @@ function App() {
             <section className="contact-section" id="contact">
               <div className="contact-container">
                 <div className="contact-header reveal-on-scroll reveal-left delay-1">
-                  <h2 className="contact-main-title">get in touch.</h2>
+                  <h2 className="contact-main-title">Get in touch</h2>
                 </div>
 
                 <div className="contact-grid">
                   {/* Box 1: Collaboration */}
                   <div className="contact-box contact-box-collab reveal-on-scroll reveal-left delay-2">
-                    <h3 className="contact-box-title">let's build something.</h3>
+                    <h3 className="contact-box-title">Work with me</h3>
                     <p className="contact-box-desc">
-                      Looking for a premium frontend interface, custom Android OS optimization, or a striking digital design? Let's collaborate.
+                      Get in touch about frontend development, custom Android builds, or design.
                     </p>
                     <div className="contact-info-tags">
                       <span className="info-tag">Freelance</span>
@@ -1361,33 +1289,33 @@ function App() {
 
                   {/* Box 2: Status & Location */}
                   <div className="contact-box contact-box-status reveal-on-scroll delay-3">
-                    <span className="status-label">CURRENT STATUS</span>
+                    <span className="status-label">Availability</span>
                     <div className="status-indicator-row">
                       <span className="pulse-dot"></span>
                       <span className="status-text">Available for new opportunities</span>
                     </div>
                     <div className="location-info">
-                      <span className="location-label">BASED IN</span>
-                      <p className="location-text">Assam, India 🇮🇳</p>
+                    <span className="location-label">Based in</span>
+                      <p className="location-text">Assam, India</p>
                     </div>
                   </div>
 
                   {/* Box 3: Direct Email */}
                   <div className="contact-box contact-box-email reveal-on-scroll delay-2">
-                    <h4 className="email-label">DIRECT EMAIL</h4>
+                    <h4 className="email-label">Email</h4>
                     <a href="mailto:ayan98542@gmail.com" className="email-address-link">
                       ayan98542@gmail.com
                     </a>
                     <div className="email-actions">
                       <a href="mailto:ayan98542@gmail.com" className="email-btn-send">
-                        SEND MESSAGE <span className="arrow">↗</span>
+                        Send a message <span className="arrow" aria-hidden="true">↗</span>
                       </a>
                     </div>
                   </div>
 
                   {/* Box 4: Social Channels */}
                   <div className="contact-box contact-box-socials reveal-on-scroll reveal-right delay-3">
-                    <h4 className="socials-label">DIGITAL SPACES</h4>
+                    <h4 className="socials-label">Social links</h4>
                     <div className="socials-grid-links">
                       <a href="https://x.com" target="_blank" rel="noopener noreferrer" className="social-grid-item">
                         <span className="social-name">Twitter / X</span>
@@ -1413,7 +1341,7 @@ function App() {
           </>
         )}
 
-        {currentPage === 'about' && <AboutPage username={LASTFM_USER} apiKey={LASTFM_API_KEY} />}
+        {currentPage === 'about' && <AboutPage />}
         {currentPage === 'projects' && <ProjectsPage initialScrollTarget={initialScrollTarget} clearScrollTarget={() => setInitialScrollTarget(undefined)} />}
         {currentPage === 'blogs' && <BlogsPage />}
 
@@ -1431,21 +1359,21 @@ function App() {
 
             {/* Column 2: Tech Engine */}
             <div className="footer-column-item">
-              <span className="column-label">STACK ENGINE</span>
+              <span className="column-label">Built with</span>
               <div className="column-value">
-                POWERED BY VITE + REACT<br />
+                Vite and React<br />
                 (and a lot of food)
               </div>
             </div>
 
             {/* Column 3: Site Navigation */}
             <div className="footer-column-item">
-              <span className="column-label">NAVIGATION</span>
+              <span className="column-label">Navigation</span>
               <div className="footer-links-grid">
-                <a href="#home" onClick={(e) => { e.preventDefault(); handlePageChange('home'); }} className="footer-nav-link">// HOME</a>
-                <a href="#about" onClick={(e) => { e.preventDefault(); handlePageChange('about'); }} className="footer-nav-link">// ABOUT</a>
-                <a href="#projects" onClick={(e) => { e.preventDefault(); handlePageChange('projects'); }} className="footer-nav-link">// PROJECTS</a>
-                <a href="#blogs" onClick={(e) => { e.preventDefault(); handlePageChange('blogs'); }} className="footer-nav-link">// BLOGS</a>
+                <a href="#home" onClick={(e) => { e.preventDefault(); handlePageChange('home'); }} className="footer-nav-link">Home</a>
+                <a href="#about" onClick={(e) => { e.preventDefault(); handlePageChange('about'); }} className="footer-nav-link">About</a>
+                <a href="#projects" onClick={(e) => { e.preventDefault(); handlePageChange('projects'); }} className="footer-nav-link">Projects</a>
+                <a href="#blogs" onClick={(e) => { e.preventDefault(); handlePageChange('blogs'); }} className="footer-nav-link">Blog</a>
               </div>
             </div>
 

@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { getListeningHistory, LISTENBRAINZ_USER } from '../listenBrainz';
+import { MusicProfileLinks } from './MusicProfileLinks';
 
 const infoWidgets = [
   { title: "Typing Speed", value: "68", unit: "WPM" },
@@ -57,124 +59,43 @@ const gamesList = [
   }
 ];
 
-interface LastFMTrack {
-  name: string;
-  artist: {
-    "#text": string;
-    name?: string;
-  };
-  album?: {
-    "#text": string;
-  };
-  image?: string;
-  url: string;
-  "@attr"?: {
-    nowplaying: "true" | "false";
-  };
-}
-
-interface LastFMTopArtist {
-  name: string;
-  playcount: string;
-  url: string;
-}
-
-interface LastFMStats {
-  user: {
-    playcount: string;
-    name: string;
-    url: string;
-    realname?: string;
-    registered?: {
-      unixtime: string;
-    };
-    image?: { "#text": string; size: string }[];
-  };
-  recentTracks?: LastFMTrack[];
-  topArtist?: LastFMTopArtist;
-  topTracks?: LastFMTrack[];
-  weeklyPlaycount?: string;
-}
-
-interface AboutPageProps {
-  username: string;
-  apiKey: string;
-}
-
-export function AboutPage({ username, apiKey }: AboutPageProps) {
-  const [stats, setStats] = useState<LastFMStats | null>(null);
+export function AboutPage() {
+  const [stats, setStats] = useState<Awaited<ReturnType<typeof getListeningHistory>> | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout>;
+
     async function fetchStats() {
       try {
-        const baseUrl = "https://ws.audioscrobbler.com/2.0";
-
-        const [userInfo, recentTracks, topArtists, topTracks, weeklyChart] = await Promise.all([
-          fetch(`${baseUrl}/?method=user.getinfo&user=${username}&api_key=${apiKey}&format=json`).then((res) => res.json().catch(() => null)),
-          fetch(`${baseUrl}/?method=user.getrecenttracks&user=${username}&api_key=${apiKey}&format=json&limit=8`).then((res) => res.json().catch(() => null)),
-          fetch(`${baseUrl}/?method=user.gettopartists&user=${username}&api_key=${apiKey}&format=json&limit=1&period=overall`).then((res) => res.json().catch(() => null)),
-          fetch(`${baseUrl}/?method=user.gettoptracks&user=${username}&api_key=${apiKey}&format=json&limit=1&period=overall`).then((res) => res.json().catch(() => null)),
-          fetch(`${baseUrl}/?method=user.getweeklytrackchart&user=${username}&api_key=${apiKey}&format=json`).then((res) => res.json().catch(() => null)),
-        ]);
-
-        const recentTracksList = recentTracks?.recenttracks?.track?.map((track: any) => {
-          const imgUrl = track.image?.find((i: any) => i.size === 'extralarge' || i.size === 'large')?.['#text'] || track.image?.[0]?.['#text'] || '';
-          return {
-            name: track.name,
-            artist: track.artist,
-            album: track.album,
-            image: imgUrl,
-            url: track.url,
-            "@attr": track["@attr"],
-          };
-        }) || [];
-
-        const topArtist = topArtists?.topartists?.artist?.[0];
-
-        const topTracksList = topTracks?.toptracks?.track?.map((track: any) => ({
-          name: track.name,
-          artist: { "#text": track.artist?.name || "" },
-          url: track.url,
-          playcount: track.playcount,
-        })) || [];
-
-        const weeklyPlaycount = weeklyChart?.weeklytrackchart?.["@attr"]?.total || "0";
-
-        if (userInfo && userInfo.user) {
-          setStats({
-            user: userInfo.user,
-            recentTracks: recentTracksList,
-            topArtist: topArtist ? {
-              name: topArtist.name,
-              playcount: topArtist.playcount,
-              url: topArtist.url,
-            } : undefined,
-            topTracks: topTracksList,
-            weeklyPlaycount,
-          });
-        }
-      } catch (error) {
-        console.error("Error fetching LastFM stats:", error);
+        const history = await getListeningHistory(signal);
+        if (!signal.aborted) setStats(history);
+      } catch {
+        // Keep any previously loaded history visible through temporary outages.
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
+
+      if (!signal.aborted) timer = setTimeout(fetchStats, 60_000);
     }
 
     fetchStats();
-    const interval = setInterval(fetchStats, 60000);
-    return () => clearInterval(interval);
-  }, [username, apiKey]);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, []);
 
   return (
     <div className="page-view-container fade-in">
       <header className="page-header">
-        <span className="page-label">eh me?</span>
-        <h1 className="page-title">about me.</h1>
+        <h1 className="page-title">About me</h1>
       </header>
 
       {/* Biography Section */}
-      <h2 className="category-title" style={{ marginTop: '24px' }}>BIOGRAPHY</h2>
+      <h2 className="category-title" style={{ marginTop: '24px' }}>Bio</h2>
       <div className="about-md-body" style={{ padding: '0 0 24px 0', marginBottom: '24px' }}>
         <p className="body-para">
           A no-shame self-proclaimed ace of all trades, I learn things based
@@ -189,7 +110,7 @@ export function AboutPage({ username, apiKey }: AboutPageProps) {
       </div>
 
       {/* Skill Issue Section */}
-      <h2 className="category-title" style={{ marginTop: '24px' }}>SKILL ISSUE</h2>
+      <h2 className="category-title" style={{ marginTop: '24px' }}>At a glance</h2>
       <div className="about-md-body" style={{ padding: '16px 0 24px 0', marginBottom: '24px' }}>
         <div className="about-widget-grid">
           {infoWidgets.map((item, i) => (
@@ -206,8 +127,8 @@ export function AboutPage({ username, apiKey }: AboutPageProps) {
         </div>
       </div>
 
-      {/* Last.fm Music Section */}
-      <h2 className="category-title" style={{ marginTop: '24px' }}>LAST.FM MUSIC & SCROBBLES</h2>
+      {/* Listening history */}
+      <h2 className="category-title" style={{ marginTop: '24px' }}>Listening on ListenBrainz</h2>
       <div className="about-md-body" style={{ padding: '0 0 24px 0', marginBottom: '24px' }}>
         {loading ? (
           <p className="body-para" style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Loading music stats...</p>
@@ -216,29 +137,15 @@ export function AboutPage({ username, apiKey }: AboutPageProps) {
             {/* Profile Info Row */}
             <div className="lastfm-profile-card">
               <img
-                src={stats.user.image?.[2]?.['#text'] || '/profpic.jpg'}
-                alt={stats.user.name}
+                src="/profpic.webp"
+                alt=""
                 className="lastfm-avatar"
-                onError={(e) => { e.currentTarget.src = '/profpic.jpg' }}
               />
               <div className="lastfm-profile-details">
-                <span className="lastfm-username">@{stats.user.name}</span>
-                <span className="lastfm-realname">{stats.user.realname || 'Ayan Biswas'}</span>
-                {stats.user.registered && (
-                  <span className="lastfm-registered">
-                    Scrobbled since {new Date(Number(stats.user.registered.unixtime) * 1000).toLocaleDateString()}
-                  </span>
-                )}
+                <span className="lastfm-username">@{LISTENBRAINZ_USER}</span>
+                <span className="lastfm-realname">Ayan Biswas</span>
               </div>
-              <a
-                href={stats.user.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rom-download-action-btn secondary-btn"
-                style={{ width: 'auto', padding: '8px 16px', fontSize: '12px' }}
-              >
-                View Profile
-              </a>
+              <MusicProfileLinks />
             </div>
 
             <p className="body-para" style={{ fontSize: '14px', marginBottom: '20px' }}>
@@ -248,27 +155,29 @@ export function AboutPage({ username, apiKey }: AboutPageProps) {
               I have got a soft spot for hiphop, soft tracks and glitchy electronic sounds. My playlists are a mix of mellow indie and experimental beats, I don't gatekeep, I just vibe. Good music is good music after all!
             </p>
 
-            {/* Stats & Weekly Chart */}
+            {/* Listening totals and all-time highlights */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4" style={{ marginBottom: '32px' }}>
-              <div className="lastfm-stat-box">
-                <span className="lastfm-stat-lbl">Total Scrobbles</span>
-                <span className="lastfm-stat-val">{Number(stats.user.playcount).toLocaleString()}</span>
-              </div>
+              {stats.playcount !== undefined && (
+                <div className="lastfm-stat-box">
+                  <span className="lastfm-stat-lbl">Total listens</span>
+                  <span className="lastfm-stat-val">{stats.playcount.toLocaleString()}</span>
+                </div>
+              )}
               {stats.topArtist && (
                 <div className="lastfm-stat-box">
-                  <span className="lastfm-stat-lbl">Top Artist</span>
-                  <span className="lastfm-stat-val" style={{ fontSize: '16px', fontWeight: '600' }}>{stats.topArtist.name}</span>
+                  <span className="lastfm-stat-lbl">Top artist</span>
+                  <span className="lastfm-stat-val" style={{ fontSize: '16px', fontWeight: '600' }}>{stats.topArtist.artist_name}</span>
                   <span className="lastfm-stat-lbl" style={{ fontSize: '9px', marginTop: '2px' }}>
-                    {Number(stats.topArtist.playcount).toLocaleString()} plays
+                    {stats.topArtist.listen_count.toLocaleString()} plays
                   </span>
                 </div>
               )}
-              {stats.topTracks && stats.topTracks[0] && (
+              {stats.topTrack && (
                 <div className="lastfm-stat-box">
-                  <span className="lastfm-stat-lbl">Top Track</span>
-                  <span className="lastfm-stat-val" style={{ fontSize: '16px', fontWeight: '600' }}>{stats.topTracks[0].name}</span>
+                  <span className="lastfm-stat-lbl">Top track</span>
+                  <span className="lastfm-stat-val" style={{ fontSize: '16px', fontWeight: '600' }}>{stats.topTrack.track_name}</span>
                   <span className="lastfm-stat-lbl" style={{ fontSize: '9px', marginTop: '2px' }}>
-                    by {stats.topTracks[0].artist['#text']}
+                    by {stats.topTrack.artist_name}
                   </span>
                 </div>
               )}
@@ -278,61 +187,68 @@ export function AboutPage({ username, apiKey }: AboutPageProps) {
             <h3 className="category-title" style={{ fontSize: '13px', marginBottom: '16px', fontFamily: 'var(--mono)' }}>
               Recent Tracks
             </h3>
-            <div className="lastfm-track-grid">
-              {stats.recentTracks?.map((track, idx) => (
-                <div key={idx} className="lastfm-track-card">
-                  <div className="lastfm-track-main">
-                    <img
-                      src={track.image || '/profpic.jpg'}
-                      alt={track.name}
-                      className="lastfm-track-art"
-                      onError={(e) => { e.currentTarget.src = '/profpic.jpg' }}
-                    />
-                    <div className="lastfm-track-info">
-                      <span className="lastfm-track-title truncate" title={track.name}>
-                        {track.name}
-                      </span>
-                      <span className="lastfm-track-artist truncate" title={track.artist['#text']}>
-                        {track.artist['#text']}
-                      </span>
-                      <span className="lastfm-track-album truncate" title={track.album?.['#text']}>
-                        {track.album?.['#text'] || 'Single'}
-                      </span>
+            {stats.recentTracks.length ? (
+              <div className="lastfm-track-grid">
+                {stats.recentTracks.map((track, idx) => (
+                  <div key={idx} className="lastfm-track-card">
+                    <div className="lastfm-track-main">
+                      <img
+                        src={track.artwork || '/gradient.png'}
+                        alt={track.title}
+                        className="lastfm-track-art"
+                        onError={(e) => {
+                          if (e.currentTarget.getAttribute('src') !== '/gradient.png') e.currentTarget.src = '/gradient.png';
+                        }}
+                      />
+                      <div className="lastfm-track-info">
+                        <span className="lastfm-track-title truncate" title={track.title}>
+                          {track.title}
+                        </span>
+                        <span className="lastfm-track-artist truncate" title={track.artist}>
+                          {track.artist}
+                        </span>
+                        {track.album && <span className="lastfm-track-album truncate" title={track.album}>{track.album}</span>}
+                      </div>
+                    </div>
+                    <div className="lastfm-track-actions">
+                      <a
+                        href={track.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="game-link-badge text-center"
+                        style={{ padding: '6px 8px' }}
+                      >
+                        ListenBrainz
+                      </a>
+                      <a
+                        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.title} - ${track.artist}`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="game-link-badge text-center"
+                        style={{ padding: '6px 8px' }}
+                      >
+                        YouTube
+                      </a>
                     </div>
                   </div>
-                  <div className="lastfm-track-actions">
-                    <a
-                      href={track.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="game-link-badge text-center"
-                      style={{ padding: '6px 8px' }}
-                    >
-                      LastFM
-                    </a>
-                    <a
-                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.name} - ${track.artist['#text']}`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="game-link-badge text-center"
-                      style={{ padding: '6px 8px' }}
-                    >
-                      YouTube
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <p className="body-para">No recent tracks.</p>
+            )}
           </div>
         ) : (
-          <p className="body-para" style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Could not load scrobbler stats.</p>
+          <div>
+            <p className="body-para">Listening stats are unavailable.</p>
+            <MusicProfileLinks />
+          </div>
         )}
       </div>
 
 
 
       {/* Redesigned Games Section */}
-      <h2 className="category-title" style={{ marginTop: '24px' }}>We do a bit of gaming</h2>
+      <h2 className="category-title" style={{ marginTop: '24px' }}>What I play</h2>
       <div className="about-md-body" style={{ padding: '16px 0 0 0' }}>
         <div className="about-games-grid">
           {gamesList.map((game, i) => {

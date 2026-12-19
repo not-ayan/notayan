@@ -625,11 +625,11 @@ export function BlogsPage() {
   return (
     <div className="page-view-container fade-in">
       <header className="page-header">
-        <h1 className="page-title">eh i do shitty stuff</h1>
+        <h1 className="page-title">Notes &amp; builds</h1>
       </header>
 
       {/* ROMs and Systems Section */}
-      <h2 className="category-title" style={{ marginTop: '24px' }}>PINNED SYSTEM BUILDS</h2>
+      <h2 className="category-title" style={{ marginTop: '24px' }}>Android builds</h2>
       <div className="about-games-grid" style={{ marginBottom: '40px' }}>
         {/* Dynamic Axion build card */}
         <div className="game-card-modern game-theme-ww" style={{ cursor: 'pointer' }} onClick={() => handleSelectPost('axion-aosp')}>
@@ -671,7 +671,7 @@ export function BlogsPage() {
       </div>
 
       {/* Articles Section */}
-      <h2 className="category-title" style={{ marginTop: '24px' }}>GUIDES & ARCHIVES</h2>
+      <h2 className="category-title" style={{ marginTop: '24px' }}>Guides &amp; notes</h2>
       <div className="blog-posts-list">
         {BLOG_POSTS.filter(p => p.type === 'article').map((post) => (
           <div key={post.id} className="blog-summary-card" onClick={() => handleSelectPost(post.id)}>

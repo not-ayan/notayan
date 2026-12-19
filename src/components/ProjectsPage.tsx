@@ -224,32 +224,19 @@ interface ProjectsPageProps {
 }
 
 export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: ProjectsPageProps) {
-  const [manifest, setManifest] = useState<Manifest>(LOCAL_DEFAULT_MANIFEST);
+  const [loadedManifest, setManifest] = useState<Manifest | null>(null);
   const [filter, setFilter] = useState<string>('All');
   const [expandedPhoto, setExpandedPhoto] = useState<string | null>(null);
+  const manifest = loadedManifest ?? LOCAL_DEFAULT_MANIFEST;
 
   useEffect(() => {
-    if (initialScrollTarget) {
-      const scroll = () => {
-        const el = document.getElementById(initialScrollTarget);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          if (clearScrollTarget) {
-            clearScrollTarget();
-          }
-          return true;
-        }
-        return false;
-      };
-
-      if (!scroll()) {
-        const timer = setTimeout(() => {
-          scroll();
-        }, 100);
-        return () => clearTimeout(timer);
-      }
-    }
-  }, [initialScrollTarget, manifest, clearScrollTarget]);
+    if (!initialScrollTarget || !loadedManifest) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(initialScrollTarget)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+      clearScrollTarget?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialScrollTarget, loadedManifest, clearScrollTarget]);
 
   useEffect(() => {
     fetch('/manifest.json')
@@ -275,31 +262,32 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
     }
   };
 
   return (
     <div className="page-view-container fade-in">
       <header className="page-header">
-        <h1 className="page-title">creations.</h1>
+        <h1 className="page-title">Projects</h1>
         <p className="page-description-sub">
-          A catalog of engineering, brand design, layout grids, and visual observations.
+          Apps, logos, posters, and photography.
         </p>
 
         {/* Section Navigation Header */}
         <nav className="projects-section-nav">
           <button onClick={() => scrollToSection('dev-projects')} className="nav-anchor-btn">
-            <span className="nav-anchor-dot"></span>DEV PROJECTS
+            <span className="nav-anchor-dot" aria-hidden="true"></span>Development
           </button>
           <button onClick={() => scrollToSection('logo-design')} className="nav-anchor-btn">
-            <span className="nav-anchor-dot"></span>LOGOS
+            <span className="nav-anchor-dot" aria-hidden="true"></span>Logos
           </button>
           <button onClick={() => scrollToSection('graphic-design')} className="nav-anchor-btn">
-            <span className="nav-anchor-dot"></span>DESIGNS
+            <span className="nav-anchor-dot" aria-hidden="true"></span>Graphic design
           </button>
           <button onClick={() => scrollToSection('photography')} className="nav-anchor-btn">
-            <span className="nav-anchor-dot"></span>PHOTOGRAPHY
+            <span className="nav-anchor-dot" aria-hidden="true"></span>Photography
           </button>
         </nav>
       </header>
@@ -307,7 +295,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       {/* SECTION 1: DEV PROJECTS */}
       <section className="projects-sub-section" id="dev-projects">
         <div className="section-meta-header">
-          <h2 className="section-section-title">development projects</h2>
+          <h2 className="section-section-title">Development projects</h2>
         </div>
 
         {/* Filter Tabs */}
@@ -427,7 +415,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       {/* SECTION 2: LOGOS */}
       <section className="projects-sub-section" id="logo-design">
         <div className="section-meta-header">
-          <h2 className="section-section-title">logo & branding marks</h2>
+          <h2 className="section-section-title">Logos &amp; branding</h2>
         </div>
         <p className="section-intro-text">
           A small collection of geometric, vector-based logotypes and branding experiments.
@@ -452,7 +440,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       {/* SECTION 3: DESIGNS */}
       <section className="projects-sub-section" id="graphic-design">
         <div className="section-meta-header">
-          <h2 className="section-section-title">designs & poster art</h2>
+          <h2 className="section-section-title">Graphic design &amp; posters</h2>
         </div>
         <p className="section-intro-text">
           Print materials, Swiss typography systems, layout architectures, and visual experiments.
@@ -501,7 +489,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       {/* SECTION 4: PHOTOGRAPHY */}
       <section className="projects-sub-section" id="photography">
         <div className="section-meta-header">
-          <h2 className="section-section-title">photography</h2>
+          <h2 className="section-section-title">Photography</h2>
         </div>
         <p className="section-intro-text">
           Visual captures, architectural lines, high-contrast framing, and street observations.
