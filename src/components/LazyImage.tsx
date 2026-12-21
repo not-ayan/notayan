@@ -15,10 +15,12 @@ interface LazyImageProps {
    *                 Use for fixed-height containers (project banners, logos)
    */
   native?: boolean;
+  /** Set true only when a matching .jxl file exists alongside the image */
+  jxl?: boolean;
 }
 
 function toJxlSrc(src: string): string {
-  return src.replace(/\.(webp|png|jpg|jpeg)$/i, '.jxl');
+  return encodeURI(src.replace(/\.(webp|png|jpg|jpeg)$/i, '.jxl'));
 }
 
 export function LazyImage({
@@ -29,33 +31,25 @@ export function LazyImage({
   onClick,
   priority = false,
   native = false,
+  jxl = false,
 }: LazyImageProps) {
   const imgRef = useRef<HTMLImageElement>(null);
-  
+
   // Start loaded if priority is true
   const [loaded, setLoaded] = useState(priority);
+  const [inView, setInView] = useState(priority || native);
 
-  // ── IntersectionObserver mode ──────────────────────────────────────
-  const [activeSrc, setActiveSrc] = useState<string>(
-    priority || native ? src : ''
-  );
+  const effectiveSrc = priority || native || inView ? src : '';
 
   useEffect(() => {
-    // If browser already completed loading (from cache), set loaded immediately
-    if (imgRef.current?.complete) {
-      setLoaded(true);
-    }
-  }, [activeSrc]);
-
-  useEffect(() => {
-    if (priority || native) return;
+    if (priority || native || inView) return;
     const el = imgRef.current;
     if (!el) return;
 
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setActiveSrc(src);
+          setInView(true);
           io.disconnect();
         }
       },
@@ -64,27 +58,43 @@ export function LazyImage({
 
     io.observe(el);
     return () => io.disconnect();
-  }, [src, priority, native]);
+  }, [priority, native, inView]);
 
-  const effectiveSrc = native || priority ? src : activeSrc;
-  const jxlSrc = effectiveSrc ? toJxlSrc(effectiveSrc) : '';
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    } else if (!priority) {
+      setLoaded(false);
+    }
+  }, [effectiveSrc, priority]);
+
+  const jxlSrc = jxl && effectiveSrc ? toJxlSrc(effectiveSrc) : '';
+
+  const imgElement = (
+    <img
+      ref={imgRef}
+      src={effectiveSrc || undefined}
+      alt={alt}
+      className={`lazy-img${loaded ? ' lazy-img--loaded' : ''} ${className}`}
+      style={style}
+      onLoad={() => setLoaded(true)}
+      onError={() => setLoaded(true)}
+      onClick={onClick}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : 'low'}
+    />
+  );
+
+  if (!jxlSrc) {
+    return imgElement;
+  }
 
   return (
     <picture>
-      {jxlSrc && <source srcSet={jxlSrc} type="image/jxl" />}
-      {effectiveSrc && <source srcSet={effectiveSrc} type="image/webp" />}
-      <img
-        ref={imgRef}
-        src={effectiveSrc || undefined}
-        alt={alt}
-        className={`lazy-img${loaded ? ' lazy-img--loaded' : ''} ${className}`}
-        style={style}
-        onLoad={() => setLoaded(true)}
-        onClick={onClick}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding={priority ? 'sync' : 'async'}
-        fetchPriority={priority ? 'high' : 'low'}
-      />
+      <source srcSet={jxlSrc} type="image/jxl" />
+      {imgElement}
     </picture>
   );
 }

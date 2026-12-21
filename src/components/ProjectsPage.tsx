@@ -218,16 +218,64 @@ function InlineSVG({ url, className }: { url: string; className?: string }) {
   );
 }
 
+function SectionAnchorLink({ id, label }: { id: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const hashPath = `#projects/${encodeURIComponent(id)}`;
+
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const url = `${window.location.origin}${window.location.pathname}${hashPath}`;
+    window.history.replaceState(null, '', hashPath);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+    document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
+  };
+
+  return (
+    <a
+      href={hashPath}
+      onClick={handleClick}
+      className={`section-anchor-link${copied ? ' copied' : ''}`}
+      aria-label={`Copy link to ${label}`}
+      title={copied ? 'Link copied!' : `Copy link to ${label}`}
+    >
+      {copied ? (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+      )}
+    </a>
+  );
+}
+
 interface ProjectsPageProps {
   initialScrollTarget?: string;
   clearScrollTarget?: () => void;
 }
 
+const EMPTY_MANIFEST: Manifest = {
+  projects: [],
+  designs: {},
+  logos: [],
+  photography: [],
+};
+
 export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: ProjectsPageProps) {
   const [loadedManifest, setManifest] = useState<Manifest | null>(null);
   const [filter, setFilter] = useState<string>('All');
   const [expandedPhoto, setExpandedPhoto] = useState<string | null>(null);
-  const manifest = loadedManifest ?? LOCAL_DEFAULT_MANIFEST;
+  const manifest = loadedManifest ?? EMPTY_MANIFEST;
 
   useEffect(() => {
     if (!initialScrollTarget || !loadedManifest) return;
@@ -259,11 +307,14 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
     ? manifest.projects 
     : manifest.projects.filter(p => p.category === filter);
 
-  const scrollToSection = (id: string) => {
+  const navigateToSection = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    e.preventDefault();
+    const hashPath = `#projects/${encodeURIComponent(id)}`;
+    window.history.replaceState(null, '', hashPath);
     const el = document.getElementById(id);
     if (el) {
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      el.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
+      el.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
     }
   };
 
@@ -277,18 +328,18 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
 
         {/* Section Navigation Header */}
         <nav className="projects-section-nav">
-          <button onClick={() => scrollToSection('dev-projects')} className="nav-anchor-btn">
+          <a href="#projects/dev-projects" onClick={(e) => navigateToSection(e, 'dev-projects')} className="nav-anchor-btn">
             <span className="nav-anchor-dot" aria-hidden="true"></span>Development
-          </button>
-          <button onClick={() => scrollToSection('logo-design')} className="nav-anchor-btn">
+          </a>
+          <a href="#projects/logo-design" onClick={(e) => navigateToSection(e, 'logo-design')} className="nav-anchor-btn">
             <span className="nav-anchor-dot" aria-hidden="true"></span>Logos
-          </button>
-          <button onClick={() => scrollToSection('graphic-design')} className="nav-anchor-btn">
+          </a>
+          <a href="#projects/graphic-design" onClick={(e) => navigateToSection(e, 'graphic-design')} className="nav-anchor-btn">
             <span className="nav-anchor-dot" aria-hidden="true"></span>Graphic design
-          </button>
-          <button onClick={() => scrollToSection('photography')} className="nav-anchor-btn">
+          </a>
+          <a href="#projects/photography" onClick={(e) => navigateToSection(e, 'photography')} className="nav-anchor-btn">
             <span className="nav-anchor-dot" aria-hidden="true"></span>Photography
-          </button>
+          </a>
         </nav>
       </header>
 
@@ -296,6 +347,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       <section className="projects-sub-section" id="dev-projects">
         <div className="section-meta-header">
           <h2 className="section-section-title">Development projects</h2>
+          <SectionAnchorLink id="dev-projects" label="Development projects" />
         </div>
 
         {/* Filter Tabs */}
@@ -332,6 +384,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
                   <LazyImage 
                     src={project.photos[0]} 
                     alt={project.title} 
+                    native
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
                   />
                 </div>
@@ -364,6 +417,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
                       key={pIdx} 
                       src={photo} 
                       alt="" 
+                      native
                       onClick={() => setExpandedPhoto(photo)}
                       style={{ 
                         width: '60px', 
@@ -416,6 +470,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       <section className="projects-sub-section" id="logo-design">
         <div className="section-meta-header">
           <h2 className="section-section-title">Logos &amp; branding</h2>
+          <SectionAnchorLink id="logo-design" label="Logos & branding" />
         </div>
         <p className="section-intro-text">
           A small collection of geometric, vector-based logotypes and branding experiments.
@@ -441,6 +496,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       <section className="projects-sub-section" id="graphic-design">
         <div className="section-meta-header">
           <h2 className="section-section-title">Graphic design &amp; posters</h2>
+          <SectionAnchorLink id="graphic-design" label="Graphic design & posters" />
         </div>
         <p className="section-intro-text">
           Print materials, Swiss typography systems, layout architectures, and visual experiments.
@@ -448,10 +504,13 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
 
         {manifest.designs && Object.keys(manifest.designs).length > 0 && (
           <div className="designs-subsections-container" style={{ display: 'flex', flexDirection: 'column', gap: '48px', marginTop: '32px' }}>
-            {Object.keys(manifest.designs).map((folderName) => (
-              <div key={folderName} className="graphic-subsection">
+            {Object.keys(manifest.designs).map((folderName) => {
+              const subsectionId = `graphic-design-${folderName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+              return (
+              <div key={folderName} id={subsectionId} className="graphic-subsection">
                 <div className="subsection-header">
                   <h3 className="subsection-title">{folderName.replace(/-/g, ' ')}</h3>
+                  <SectionAnchorLink id={subsectionId} label={folderName.replace(/-/g, ' ')} />
                   <span className="subsection-line"></span>
                 </div>
 
@@ -473,7 +532,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
                           className="photo-frame masonry-frame"
                           style={aspect ? { aspectRatio: String(aspect) } : undefined}
                         >
-                          <LazyImage src={imagePath} alt={fileName} className="gallery-photo" native />
+                          <LazyImage src={imagePath} alt={fileName} className="gallery-photo" native jxl />
                           <div className="photo-overlay"></div>
                         </div>
                       </div>
@@ -481,7 +540,8 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
                   })}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -490,6 +550,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
       <section className="projects-sub-section" id="photography">
         <div className="section-meta-header">
           <h2 className="section-section-title">Photography</h2>
+          <SectionAnchorLink id="photography" label="Photography" />
         </div>
         <p className="section-intro-text">
           Visual captures, architectural lines, high-contrast framing, and street observations.
@@ -513,7 +574,7 @@ export function ProjectsPage({ initialScrollTarget, clearScrollTarget }: Project
                   className="photo-frame masonry-frame"
                   style={aspect ? { aspectRatio: String(aspect) } : undefined}
                 >
-                  <LazyImage src={imagePath} alt={fileName} className="gallery-photo" native />
+                  <LazyImage src={imagePath} alt={fileName} className="gallery-photo" native jxl />
                   <div className="photo-overlay"></div>
                 </div>
               </div>

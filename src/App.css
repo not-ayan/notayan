@@ -3568,6 +3568,7 @@ picture {
   font-size: 11px;
   color: var(--text-muted);
   background-color: var(--button-bg);
+  text-decoration: none;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -3596,6 +3597,7 @@ picture {
   margin-top: 80px;
   border-top: 1px solid var(--border-color);
   padding-top: 60px;
+  scroll-margin-top: 24px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3614,9 +3616,51 @@ picture {
 
 .section-meta-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   margin-bottom: 16px;
+}
+
+.section-anchor-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-muted);
+  opacity: 0.45;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.section-meta-header:hover .section-anchor-link,
+.subsection-header:hover .section-anchor-link,
+.section-anchor-link:focus-visible {
+  opacity: 1;
+}
+
+.section-anchor-link:hover {
+  color: var(--text-dark);
+  border-color: var(--border-color);
+  background-color: var(--surface-raised);
+}
+
+.section-anchor-link.copied {
+  opacity: 1;
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.3);
+  background-color: rgba(16, 185, 129, 0.08);
+}
+
+.graphic-subsection {
+  scroll-margin-top: 24px;
+}
+
+.project-detail-card {
+  scroll-margin-top: 24px;
 }
 
 .section-num {

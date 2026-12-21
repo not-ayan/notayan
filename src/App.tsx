@@ -317,10 +317,25 @@ function App() {
     return 'home'
   }
 
+  const getProjectTargetFromHash = (rawHash: string): string | undefined => {
+    const cleaned = rawHash.replace(/^#\/?/, '')
+    if (cleaned.toLowerCase().startsWith('projects/')) {
+      const target = cleaned.slice('projects/'.length)
+      try {
+        return decodeURIComponent(target) || undefined
+      } catch {
+        return target || undefined
+      }
+    }
+    return undefined
+  }
+
   const [currentPage, setCurrentPage] = useState<'home' | 'about' | 'projects' | 'blogs'>(() => {
     return getPageFromHash(window.location.hash)
   })
-  const [initialScrollTarget, setInitialScrollTarget] = useState<string | undefined>(undefined)
+  const [initialScrollTarget, setInitialScrollTarget] = useState<string | undefined>(() => {
+    return getProjectTargetFromHash(window.location.hash)
+  })
   const [manifestProjects, setManifestProjects] = useState<any[]>(LOCAL_DEFAULT_PROJECTS)
   const [failedIcons, setFailedIcons] = useState<Record<string, boolean>>({})
 
@@ -364,12 +379,18 @@ function App() {
 
   const handleViewProjectDetails = (targetId: string) => {
     setInitialScrollTarget(targetId)
-    handlePageChange('projects')
+    setCurrentPage('projects')
+    window.location.hash = `projects/${encodeURIComponent(targetId)}`
+    window.scrollTo({ top: 0, behavior: 'instant' as any })
   }
 
   useEffect(() => {
     const handleHashChange = () => {
       setCurrentPage(getPageFromHash(window.location.hash))
+      const projectTarget = getProjectTargetFromHash(window.location.hash)
+      if (projectTarget) {
+        setInitialScrollTarget(projectTarget)
+      }
     }
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
@@ -826,10 +847,10 @@ function App() {
                   </p>
                 </div>
                 <div className="design-redirect-actions">
-                  <a href="#projects" onClick={(e) => { e.preventDefault(); handleViewProjectDetails('photography'); }} className="design-redirect-btn btn-photography">
+                  <a href="#projects/photography" onClick={(e) => { e.preventDefault(); handleViewProjectDetails('photography'); }} className="design-redirect-btn btn-photography">
                     Photography <span aria-hidden="true">→</span>
                   </a>
-                  <a href="#projects" onClick={(e) => { e.preventDefault(); handleViewProjectDetails('graphic-design'); }} className="design-redirect-btn btn-design">
+                  <a href="#projects/graphic-design" onClick={(e) => { e.preventDefault(); handleViewProjectDetails('graphic-design'); }} className="design-redirect-btn btn-design">
                     Graphic design <span aria-hidden="true">→</span>
                   </a>
                 </div>
